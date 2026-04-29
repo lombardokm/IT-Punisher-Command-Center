@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IT Punisher Command Center</title>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            background: #0a0a0a;
+            color: #00ff88;
+            font-family: Consolas, monospace;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* Tactical Grid Background */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(0,255,100,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,255,100,0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -2;
+        }
+
+        /* Scanline Overlay */
+        body::after {
+            content: "";
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(0,255,100,0.03),
+                rgba(0,255,100,0.03) 2px,
+                transparent 2px,
+                transparent 4px
+            );
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Punisher Skull Watermark */
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 500px;
+            height: 500px;
+            opacity: 0.05;
+            transform: translate(-50%, -50%);
+            background-image: url('https://i.imgur.com/8Q0Q3zP.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            filter: drop-shadow(0 0 20px #00ff88);
+            z-index: -1;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            height: 100vh;
+            background: #0f0f0f;
+            border-right: 2px solid #00ff88;
+            padding: 20px;
+            position: fixed;
+            top: 0; left: 0;
+            box-shadow: 0 0 20px #00ff88;
+        }
+
+        .sidebar h2 {
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px #00ff88;
+        }
+
+        .sidebar a {
+            display: block;
+            padding: 12px;
+            margin-bottom: 10px;
+            color: #00ff88;
+            text-decoration: none;
+            border: 1px solid #00ff88;
+            border-radius: 6px;
+            transition: 0.2s;
+        }
+
+        .sidebar a:hover {
+            background: #00ff88;
+            color: #000;
+            box-shadow: 0 0 15px #00ff88;
+        }
+
+        /* Main Content */
+        .main {
+            margin-left: 260px;
+            padding: 20px;
+        }
+
+        .panel {
+            background: #0f0f0f;
+            border: 2px solid #00ff88;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 20px #00ff88;
+            animation: pulse 3s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { box-shadow: 0 0 10px #00ff88; }
+            to { box-shadow: 0 0 25px #00ff88; }
+        }
+
+        .status-box {
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        canvas {
+            background: #000;
+            border: 1px solid #00ff88;
+            border-radius: 6px;
+            box-shadow: 0 0 10px #00ff88;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="watermark"></div>
+
+<div class="sidebar">
+    <h2>IT PUNISHER</h2>
+    <a href="#">Dashboard</a>
+    <a href="#">Cleanup Tools</a>
+    <a href="#">Logs</a>
+    <a href="#">Network Tools</a>
+    <a href="#">System Info</a>
+</div>
+
+<div class="main">
+
+    <div class="panel">
+        <div id="status" class="status-box">Loading...</div>
+    </div>
+
+    <div class="panel">
+        <h3>CPU Usage</h3>
+        <canvas id="cpuChart"></canvas>
+    </div>
+
+    <div class="panel">
+        <h3>Memory Usage</h3>
+        <canvas id="memChart"></canvas>
+    </div>
+
+    <div class="panel">
+        <h3>Disk Usage</h3>
+        <canvas id="diskChart"></canvas>
+    </div>
+
+</div>
+
+<script>
+let cpuData = [];
+let memData = [];
+let diskData = [];
+let labels = [];
+
+const cpuChart = new Chart(document.getElementById("cpuChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "CPU %", borderColor: "#00ff88", data: cpuData }] },
+    options: { animation: false }
+});
+
+const memChart = new Chart(document.getElementById("memChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "Memory %", borderColor: "#00ff88", data: memData }] },
+    options: { animation: false }
+});
+
+const diskChart = new Chart(document.getElementById("diskChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "Disk %", borderColor: "#00ff88", data: diskData }] },
+    options: { animation: false }
+});
+
+function updateMetrics() {
+    fetch("/metrics")
+        .then(res => res.json())
+        .then(data => {
+            labels.push(data.timestamp);
+            cpuData.push(data.cpu);
+            memData.push(data.memory);
+            diskData.push(data.disk);
+
+            if (labels.length > 30) {
+                labels.shift();
+                cpuData.shift();
+                memData.shift();
+                diskData.shift();
+            }
+
+            cpuChart.update();
+            memChart.update();
+            diskChart.update();
+
+            const statusBox = document.getElementById("status");
+            statusBox.innerHTML = `SYSTEM STATUS: ${data.status}`;
+            statusBox.style.background = data.status_color;
+            statusBox.style.color = "#000";
+        });
+}
+
+setInterval(updateMetrics, 1000);
+</script>
+
+</body>
+</html>
